@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CropGuard — AI Disease Detector</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark:   #14301f;
+      --green-mid:    #2d6a4f;
+      --green-light:  #95d5b2;
+      --green-pale:   #d8f3dc;
+      --earth:        #a07850;
+      --earth-light:  #f0e6d6;
+      --cream:        #faf7f2;
+      --ink:          #1a1a18;
+      --ink-muted:    #5a5a52;
+      --ink-faint:    #9a9a8e;
+      --border:       rgba(20,48,31,0.12);
+      --border-mid:   rgba(20,48,31,0.22);
+      --radius-sm:    6px;
+      --radius-md:    12px;
+      --radius-lg:    20px;
+      --shadow-sm:    0 2px 12px rgba(20,48,31,0.07);
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-body:    'DM Sans', sans-serif;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--cream);
+      color: var(--ink);
+      min-height: 100vh;
+      background-image: radial-gradient(circle, rgba(45,106,79,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    header {
+      text-align: center;
+      padding: 3.5rem 1rem 2.5rem;
+    }
+
+    header::before {
+      content: '';
+      display: block;
+      width: 60px;
+      height: 3px;
+      background: var(--green-mid);
+      margin: 0 auto 1.5rem;
+      border-radius: 2px;
+    }
+
+    .site-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--green-mid);
+      background: var(--green-pale);
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 1rem;
+    }
+
+    header h1 {
+      font-family: var(--font-display);
+      font-size: clamp(36px, 6vw, 58px);
+      font-weight: 600;
+      color: var(--green-dark);
+      letter-spacing: -1px;
+      line-height: 1.1;
+    }
+
+    header h1 em {
+      font-style: italic;
+      font-weight: 400;
+      color: var(--green-mid);
+    }
+
+    header p {
+      margin-top: 0.75rem;
+      font-size: 15px;
+      font-weight: 300;
+      color: var(--ink-muted);
+      max-width: 480px;
+      margin-inline: auto;
+      line-height: 1.6;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.25rem 4rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    @media (max-width: 680px) { main { grid-template-columns: 1fr; } }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+      animation: cardIn 0.5s ease both;
+    }
+
+    .card:nth-child(2) { animation-delay: 0.1s; }
+    .card:nth-child(3) { animation-delay: 0.2s; }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-bottom: 1rem;
+    }
+
+    #upload-zone {
+      border: 1.5px dashed var(--border-mid);
+      border-radius: var(--radius-md);
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    #upload-zone:hover { background: var(--green-pale); border-color: var(--green-light); }
+    #upload-zone.drag-active { background: var(--green-pale); border-color: var(--green-mid); }
+
+    .upload-leaf { width: 48px; height: 48px; margin: 0 auto 14px; opacity: 0.35; display: block; }
+
+    .upload-zone-text { font-size: 14px; color: var(--ink-muted); line-height: 1.7; }
+    .upload-zone-text strong { color: var(--green-mid); font-weight: 500; }
+    .upload-zone-sub { font-size: 11px; color: var(--ink-faint); margin-top: 5px; }
+
+    #file-input { display: none; }
+
+    #preview-wrap { display: none; position: relative; }
+
+    #preview-img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: var(--radius-md);
+      display: block;
+    }
+
+    #preview-reset {
+      position: absolute;
+      top: 10px; right: 10px;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border-mid);
+      background: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      transition: background 0.15s;
+    }
+
+    #preview-reset:hover { background: #f5f5f0; }
+
+    .crops-section { margin-top: 1.25rem; }
+
+    .crops-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+    .crop-tag {
+      font-size: 12px;
+      color: var(--green-dark);
+      background: var(--green-pale);
+      border: 1px solid rgba(45,106,79,0.15);
+      border-radius: 20px;
+      padding: 3px 11px;
+    }
+
+    #analyze-btn {
+      width: 100%;
+      margin-top: 1.25rem;
+      padding: 13px;
+      background: var(--green-dark);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    #analyze-btn:hover:not(:disabled) { opacity: 0.88; }
+    #analyze-btn:active:not(:disabled) { transform: scale(0.99); }
+    #analyze-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .result-empty { text-align: center; padding: 3rem 1rem; color: var(--ink-faint); }
+    .result-empty-icon { font-size: 42px; opacity: 0.25; margin-bottom: 12px; }
+    .result-empty p { font-size: 13px; line-height: 1.6; }
+
+    .loading-wrap { text-align: center; padding: 3rem 1rem; }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 2px solid var(--border);
+      border-top-color: var(--green-mid);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 14px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-wrap p { font-size: 13px; color: var(--ink-muted); }
+
+    .result-block { animation: fadeUp 0.45s ease both; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-plant {
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 1px; text-transform: uppercase;
+      color: var(--green-mid); margin-bottom: 4px;
+    }
+
+    .result-disease {
+      font-family: var(--font-display);
+      font-size: 26px; font-weight: 600;
+      color: var(--ink); line-height: 1.2; margin-bottom: 10px;
+    }
+
+    .severity-pill {
+      display: inline-block; font-size: 11px;
+      font-weight: 500; padding: 3px 12px;
+      border-radius: 20px; margin-bottom: 14px;
+    }
+
+    .sev-none   { background: var(--green-pale);  color: var(--green-mid); }
+    .sev-low    { background: var(--green-pale);  color: var(--green-mid); }
+    .sev-medium { background: var(--earth-light); color: var(--earth); }
+    .sev-high   { background: #fde8e8;            color: #b94040; }
+    .sev-unknown{ background: #f0f0ea;            color: var(--ink-muted); }
+
+    .confidence-section { margin-bottom: 16px; }
+
+    .confidence-label {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: var(--ink-muted); margin-bottom: 6px;
+    }
+
+    .confidence-label span:last-child { font-weight: 500; color: var(--ink); }
+
+    .conf-track { height: 5px; background: var(--green-pale); border-radius: 3px; overflow: hidden; }
+
+    .conf-fill {
+      height: 100%; background: var(--green-mid);
+      border-radius: 3px; width: 0%;
+      transition: width 0.9s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+    .info-row { margin-bottom: 10px; }
+
+    .info-label {
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--ink-faint); margin-bottom: 3px;
+    }
+
+    .info-value { font-size: 13px; color: var(--ink); line-height: 1.55; }
+
+    .solutions-list { list-style: none; margin-top: 8px; }
+
+    .solutions-list li {
+      display: flex; gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 9px;
+      font-size: 13px; color: var(--ink); line-height: 1.55;
+    }
+
+    .solutions-list li::before {
+      content: '';
+      width: 6px; height: 6px; min-width: 6px;
+      background: var(--green-mid);
+      border-radius: 50%; margin-top: 6px;
+    }
+
+    .alt-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+
+    .alt-name {
+      font-size: 12px; color: var(--ink-muted);
+      min-width: 130px; flex-shrink: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .alt-track { flex: 1; height: 4px; background: var(--green-pale); border-radius: 2px; overflow: hidden; }
+
+    .alt-fill {
+      height: 100%; background: var(--green-light);
+      border-radius: 2px; width: 0%;
+      transition: width 0.9s ease 0.3s;
+    }
+
+    .alt-row:first-child .alt-fill { background: var(--green-mid); }
+    .alt-pct { font-size: 11px; color: var(--ink-faint); min-width: 36px; text-align: right; }
+
+    #error-toast {
+      display: none;
+      position: fixed; bottom: 1.5rem; left: 50%;
+      transform: translateX(-50%);
+      background: #b94040; color: #fff;
+      font-size: 13px; padding: 10px 20px;
+      border-radius: 20px; z-index: 999;
+      box-shadow: 0 4px 20px rgba(185,64,64,0.3);
+      animation: toastIn 0.3s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    footer {
+      text-align: center; padding: 1.5rem 1rem 3rem;
+      font-size: 12px; color: var(--ink-faint);
+    }
+
+    footer a { color: var(--green-mid); text-decoration: none; }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="site-badge">PlantVillage · 38 Disease Classes · MobileNetV2</div>
+    <h1>CropGuard <em>AI</em></h1>
+    <p>Upload a leaf photo. Our model identifies the disease and gives you actionable treatment advice.</p>
+  </header>
+
+  <main>
+
+    <!-- LEFT CARD — Upload -->
+    <div class="card">
+      <div class="card-label">Upload Leaf Image</div>
+
+      <div id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <svg class="upload-leaf" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M24 4C13 4 6 14 6 24c0 8 5 15 12 18l1-8c-4-2-7-6-7-10 0-7 5-13 12-14v6l8-8-8-8v6z" fill="#2d6a4f"/>
+          <path d="M24 44c11 0 18-10 18-20 0-8-5-15-12-18l-1 8c4 2 7 6 7 10 0 7-5 13-12 14v-6l-8 8 8 8v-4z" fill="#95d5b2"/>
+        </svg>
+        <div class="upload-zone-text"><strong>Click to upload</strong> or drag & drop</div>
+        <div class="upload-zone-sub">JPG, PNG, WEBP — max 10MB</div>
+      </div>
+
+      <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp">
+
+      <div id="preview-wrap">
+        <img id="preview-img" src="" alt="Leaf preview">
+        <button id="preview-reset" title="Remove image" onclick="resetUpload()">✕</button>
+      </div>
+
+      <div class="crops-section">
+        <div class="card-label" style="margin-bottom: 8px;">Supported Crops</div>
+        <div class="crops-row">
+          <span class="crop-tag">Tomato</span>
+          <span class="crop-tag">Potato</span>
+          <span class="crop-tag">Corn</span>
+          <span class="crop-tag">Apple</span>
+          <span class="crop-tag">Grape</span>
+          <span class="crop-tag">Pepper</span>
+          <span class="crop-tag">Peach</span>
+          <span class="crop-tag">Cherry</span>
+          <span class="crop-tag">Strawberry</span>
+          <span class="crop-tag">Squash</span>
+          <span class="crop-tag">Soybean</span>
+          <span class="crop-tag">Raspberry</span>
+        </div>
+      </div>
+
+      <button id="analyze-btn" disabled onclick="analyzeImage()">Analyze Leaf →</button>
+    </div>
+
+    <!-- RIGHT CARD — Results -->
+    <div class="card">
+      <div class="card-label">Detection Result</div>
+      <div id="result-area">
+        <div class="result-empty">
+          <div class="result-empty-icon">🌿</div>
+          <p>Upload a leaf image on the left to begin detection.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <div id="error-toast"></div>
+
+  <footer>
+    Trained on <a href="https://www.kaggle.com/datasets/emmarex/plantdisease" target="_blank">PlantVillage Dataset</a>
+    &nbsp;·&nbsp; Backend: Flask + TensorFlow &nbsp;·&nbsp; Model: MobileNetV2
+  </footer>
+
+  <script>
+    const API_BASE = "http://localhost:5000";
+
+    const uploadZone  = document.getElementById("upload-zone");
+    const fileInput   = document.getElementById("file-input");
+    const previewWrap = document.getElementById("preview-wrap");
+    const previewImg  = document.getElementById("preview-img");
+    const analyzeBtn  = document.getElementById("analyze-btn");
+    const resultArea  = document.getElementById("result-area");
+    const errorToast  = document.getElementById("error-toast");
+
+    uploadZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      uploadZone.classList.add("drag-active");
+    });
+
+    uploadZone.addEventListener("dragleave", () => {
+      uploadZone.classList.remove("drag-active");
+    });
+
+    uploadZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove("drag-active");
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    function handleFile(file) {
+      const allowed = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowed.includes(file.type)) { showError("Please upload a JPG, PNG, or WEBP image."); return; }
+      if (file.size > 10 * 1024 * 1024) { showError("File too large. Max size is 10MB."); return; }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        uploadZone.style.display = "none";
+        previewWrap.style.display = "block";
+        analyzeBtn.disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetUpload() {
+      previewImg.src = "";
+      previewWrap.style.display = "none";
+      uploadZone.style.display  = "block";
+      fileInput.value = "";
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analyze Leaf →";
+      resultArea.innerHTML = `
+        <div class="result-empty">
+          <div class="result-empty-icon">🌿</div>
+          <p>Upload a leaf image on the left to begin detection.</p>
+        </div>`;
+    }
+
+    async function analyzeImage() {
+      const file = fileInput.files[0];
+      if (!file) { showError("Please select an image first."); return; }
+
+      analyzeBtn.disabled    = true;
+      analyzeBtn.textContent = "Analyzing...";
+
+      resultArea.innerHTML = `
+        <div class="loading-wrap">
+          <div class="spinner"></div>
+          <p>Running inference on your image...</p>
+        </div>`;
+
+      try {
+        const formData = new FormData();
+        formData.append("image", file);
+
+        const response = await fetch(`${API_BASE}/predict`, {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || "Prediction failed. Please try again.");
+        }
+
+        showResult(data.prediction);
+
+      } catch (err) {
+        showError(err.message || "Could not connect to the backend server.");
+        resultArea.innerHTML = `
+          <div class="result-empty">
+            <div class="result-empty-icon">🌿</div>
+            <p>Something went wrong. Please try again.</p>
+          </div>`;
+      } finally {
+        analyzeBtn.disabled    = false;
+        analyzeBtn.textContent = "Analyze Again →";
+      }
+    }
+
+    function showResult(p) {
+      const sevClass = { none:"sev-none", low:"sev-low", medium:"sev-medium", high:"sev-high" }[p.severity] || "sev-unknown";
+      const sevLabel = { none:"No disease detected", low:"Low severity", medium:"Moderate severity", high:"High severity" }[p.severity] || "Unknown";
+
+      const solutionsHTML    = p.solutions.map(s => `<li>${s}</li>`).join("");
+      const alternativesHTML = p.alternatives.map(alt => `
+        <div class="alt-row">
+          <div class="alt-name">${alt.disease.replace(/_/g," ")}</div>
+          <div class="alt-track"><div class="alt-fill" data-pct="${alt.confidence}" style="width:0%"></div></div>
+          <div class="alt-pct">${alt.confidence.toFixed(1)}%</div>
+        </div>`).join("");
+
+      resultArea.innerHTML = `
+        <div class="result-block">
+          <div class="result-plant">${p.class_name.split("_")[0]}</div>
+          <div class="result-disease">${p.disease}</div>
+          <span class="severity-pill ${sevClass}">${sevLabel}</span>
+          <div class="confidence-section">
+            <div class="confidence-label"><span>Confidence</span><span>${p.confidence.toFixed(1)}%</span></div>
+            <div class="conf-track"><div class="conf-fill" id="conf-fill" style="width:0%"></div></div>
+          </div>
+          <hr class="divider">
+          <div class="info-row">
+            <div class="info-label">Cause</div>
+            <div class="info-value">${p.cause}</div>
+          </div>
+          <div class="info-row">
+            <div class="info-label">Symptoms</div>
+            <div class="info-value">${p.symptoms}</div>
+          </div>
+          <hr class="divider">
+          <div class="info-label">Recommended Treatment</div>
+          <ul class="solutions-list">${solutionsHTML}</ul>
+          <div class="info-row" style="margin-top:12px;">
+            <div class="info-label">Prevention</div>
+            <div class="info-value">${p.prevention}</div>
+          </div>
+          <hr class="divider">
+          <div class="info-label" style="margin-bottom:10px;">Top Predictions</div>
+          ${alternativesHTML}
+        </div>`;
+
+      setTimeout(() => {
+        const fill = document.getElementById("conf-fill");
+        if (fill) fill.style.width = p.confidence + "%";
+        document.querySelectorAll(".alt-fill").forEach(el => {
+          el.style.width = el.dataset.pct + "%";
+        });
+      }, 50);
+    }
+
+    function showError(message) {
+      errorToast.textContent   = message;
+      errorToast.style.display = "block";
+      setTimeout(() => { errorToast.style.display = "none"; }, 4000);
+    }
+    
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Model files (too large for GitHub)
+*.h5
+*.hdf5
+*.ckpt
+*.pb
+
+# Dataset (too large)
+dataset/
+*.zip
+plantdisease/
+PlantVillage/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Training outputs
+training_curves.png
+
+# Backend model folder (except class_names.npy)
+backend/model/*.h5
+backend/model/*.hdf5
+!backend/model/class_names.npy
+
+# Environment variables
+.env
+.env.local
